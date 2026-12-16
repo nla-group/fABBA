@@ -362,9 +362,6 @@ Thank you for supporting open research!
 
 ---
 
-###  If you have any questions, please be free to reach us! You can also check our [bibtex](https://github.com/nla-group/fABBA/blob/master/CITATION.bib) for reference.
-
-
 ## 📝 License
 This project is licensed under the terms of the [![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause).
 
@@ -384,16 +381,3 @@ This project is licensed under the terms of the [![License](https://img.shields.
 
 
 
-
-
-## Development and validation
-
-```bash
-python -m pip install -e ".[test,docs]"
-python -m unittest discover -s tests -v
-python -m sphinx -W --keep-going -b html doc/source doc/_build/html
-```
-
-See [testing and convergence contracts](doc/source/testing.rst) and
-[local maintenance notes](MAINTENANCE.md). The badge points to the Tests workflow;
-new local changes are not reflected in remote status until pushed.
