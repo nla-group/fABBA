@@ -4,8 +4,6 @@
 
 **fABBA is a Python library that converts time series into strings of symbols.** It fits straight lines to a signal and groups segments with similar durations and changes in value. Each group gets a character and an entry in a **codebook**. You can search the string for repeated patterns, count symbols to build features or use the codebook to reconstruct the signal approximately.
 
-[Documentation](https://fabba.readthedocs.io/en/latest/) · [Quickstart](https://fabba.readthedocs.io/en/latest/quickstart.html) · [Examples](https://fabba.readthedocs.io/en/latest/examples.html) · [API reference](https://fabba.readthedocs.io/en/latest/api_reference.html) · [Issues](https://github.com/nla-group/fABBA/issues)
-
 ## Installation
 
 fABBA requires Python 3.9 or later and NumPy 1.24 or later in the 1.x or 2.x series. Install from PyPI in a virtual environment.
