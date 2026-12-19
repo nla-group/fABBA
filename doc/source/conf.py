@@ -15,3 +15,4 @@ html_theme = "sphinx_rtd_theme"
 html_theme_options = {"navigation_depth": 3}
 exclude_patterns = []
 html_static_path = ["_static"]
+html_css_files = ["css/readability.css"]

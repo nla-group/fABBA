@@ -1,111 +1,107 @@
-Parameters, units and error interpretation
-==========================================
+Choose the approximation parameters
+===================================
 
-The two approximation stages have independent controls. Tune them on
-representative data and measure the final reconstruction, rather than optimizing
-alphabet size alone.
+.. meta::
+   :description: Tune tol, alpha, scl and max_len for fABBA, interpret squared error, handle missing samples and control partitioned compression.
 
-.. list-table:: Core fABBA settings
+For a single series, choose how closely the straight lines should follow the data first. Then decide how many different lines can share a symbol. The string length and the alphabet size answer different questions.
+
+.. list-table:: Settings for the univariate fABBA estimator
    :header-rows: 1
-   :widths: 18 18 64
+   :widths: 20 17 63
 
    * - Parameter
      - Default
-     - Meaning
+     - Effect
    * - ``tol``
      - ``0.1``
-     - Finite nonnegative compression tolerance, in squared signal units.
+     - Limits the squared error of each segment. Smaller values usually give more segments.
    * - ``alpha``
      - ``0.5``
-     - Finite nonnegative radius for grouping scaled pieces; dimensionless.
+     - Sets the grouping radius in scaled coordinates. Smaller values usually give more distinct symbols.
    * - ``scl``
      - ``1``
-     - Weight on normalized lengths relative to increments. Zero ignores length
-       when grouping, but learned centers still retain lengths.
+     - Weights duration relative to increment during grouping. Zero ignores duration when assigning groups.
    * - ``sorting``
-     - ``'2-norm'``
-     - ``'lexi'``, ``'1-norm'``, ``'2-norm'``, ``'norm'`` or ``'pca'``.
-       Sorting changes greedy group assignments and symbol identities.
+     - ``"2-norm"``
+     - Orders pieces before grouping. Choices are ``"lexi"``, ``"1-norm"``, ``"2-norm"``, ``"norm"`` and ``"pca"``.
    * - ``max_len``
      - ``-1``
-     - Maximum intervals per polygonal segment. ``-1`` is unlimited;
-       a positive integer is required otherwise. ``1`` yields first differences.
-   * - ``verbose``
-     - ``1``
-     - Enable estimator logging. Use zero for quiet examples; configure Python
-       logging in the calling application.
-   * - ``return_list``
-     - ``False``
-     - Return the symbol array instead of joining it into a string.
+     - Caps the number of sample intervals per segment. Use ``-1`` for no cap or a positive integer. A cap of 1 gives first differences.
+
+The univariate estimator accepts finite, nonnegative values for ``tol``, ``alpha`` and ``scl``. :doc:`JABBA <multivariate>` has different defaults and requires positive tolerances when specified.
 
 Compression tolerance
 ---------------------
 
-For a segment spanning :math:`L` sample intervals, the compressor accepts
-its endpoint interpolant when
+For a candidate segment starting at sample :math:`s` and spanning :math:`L` intervals, let :math:`\widehat{x}` be the line through the endpoints. The compressor extends a segment while the length limit holds and
 
 .. math::
 
-   E = \sum_{j=0}^{L}(x_{s+j}-\widehat{x}_{s+j})^2
-       \leq \mathrm{tol}(L-1) + \epsilon.
+   E = \sum_{j=0}^{L}(x_{s+j}-\widehat{x}_{s+j})^2 \leq \mathrm{tol}(L-1) + \epsilon.
 
-Here :math:`\epsilon` is a floating-point allowance. Length counts intervals,
-so :math:`L+1` samples belong to a segment. Adjacent segments share endpoints.
-The total polygonal squared error is the sum of segment errors (up to roundoff).
-This bound applies **before digitization**. Replacing segments with codebook
-means and rounding lengths adds error; ``tol`` is not an end-to-end RMSE bound.
+The endpoints lie on the line, leaving :math:`L-1` interior samples. The term :math:`\epsilon` allows for floating-point roundoff. With ``tol=0.01``, a segment spanning 11 intervals has ten interior samples and a squared-error budget of 0.1. Individual residuals can differ in size.
+
+The tolerance is in squared signal units. Multiplying the signal by :math:`c` calls for multiplying ``tol`` by :math:`c^2` to keep a comparable error budget. For example, converting metres to centimetres multiplies the tolerance by 10,000. If you normalize a signal, save its mean and scale to restore the original units.
+
+This bound applies to the polygon. Grouping pieces and rounding durations can change the final reconstruction, so measure the end-to-end RMSE separately.
 
 Grouping and scaling
 --------------------
 
-The digitizer divides length and increment columns by their standard deviations
-and multiplies the length column by ``scl``. A constant column uses a scale of
-one, avoiding division by zero. Centers are means in **original units**, not
-these normalized coordinates. ``splist`` contains aggregation diagnostics and
-has a backend-dependent column layout; do not use it as a portable decoder.
+The digitizer divides each feature by its standard deviation and multiplies the scaled duration by ``scl``. A constant column uses a divisor of one. Increasing ``scl`` makes a duration difference more influential. With ``scl=0``, short and long rises of the same height can share a symbol.
 
-Smaller ``tol`` generally retains more polygonal detail. Smaller ``alpha``
-generally preserves more distinct segment types. Neither statement guarantees
-monotone full-pipeline RMSE or alphabet size for every input. The algorithms are
-greedy, and segment boundaries and memberships can change discontinuously.
-``tol=0, alpha=0`` provides a useful exact-limit regression check within
-floating-point accuracy, not a promise of bitwise-identical reconstruction.
+The first unassigned piece in sorted order starts a group. Nearby pieces join it according to ``alpha``. The codebook stores the group means in the original units, including duration even when ``scl=0``. Changing ``sorting`` can change the groups and their labels.
 
-Choosing settings
------------------
+Vary one setting at a time
+--------------------------
 
-1. Decide whether amplitude matters. Normalize signals explicitly when it does
-   not, and retain the mean and scale for reconstruction in original units.
-2. Sweep ``tol`` first with a small ``alpha`` to inspect polygonal error.
-3. Adjust ``alpha`` to balance alphabet size and measured reconstruction error.
-4. Validate downstream features on held-out data. Fit shared codebooks on the
-   training split only.
+The following example keeps the same nine segments throughout. Each row reports the radius, the number of codebook entries and the final RMSE.
 
-If a signal is multiplied by :math:`c`, comparable compression tolerance scales
-by :math:`c^2`. ``scl`` is not a substitute for signal normalization.
-Run ``python example/tolerance_sweep.py`` for a reproducible comparison.
+.. testcode::
 
-Missing data and shape
-----------------------
+   import numpy as np
+   from fABBA import fABBA
 
-``fABBA`` accepts a real one-dimensional sequence of at least two samples.
-Row and column vectors are accepted for compatibility; other matrices are
-rejected rather than silently flattened. Use ``JABBA`` for multiple series.
-Infinity is invalid. Inputs are copied before filling NaNs.
+   x = np.sin(np.linspace(0, 12, 300)) + 0.1 * np.cos(np.linspace(0, 37, 300))
+   for radius in (0.5, 0.1, 0.01):
+       model = fABBA(tol=0.01, alpha=radius, verbose=0)
+       symbols = model.fit_transform(x)
+       y = model.inverse_transform(symbols, start=model.start_)
+       error = np.sqrt(np.mean((x - y) ** 2))
+       print(f"{radius:.2f}  {len(model.parameters.centers)}  {error:.4f}")
 
-Pass ``fillm`` explicitly to ``fit``, ``fit_transform`` or ``compress``; its
-default is ``'bfill'``. Supported case-insensitive methods are ``zero``, ``mean``,
-``median``, ``ffill`` and ``bfill``. Forward filling uses zero for a leading gap;
-backward filling uses zero for a trailing gap. Mean/median filling requires at
-least one observed sample. The legacy constructor ``fillna`` setting controls
-the partition helper; prefer explicit preprocessing for consistent workflows.
+.. testoutput::
+
+   0.50  7  0.2979
+   0.10  8  0.0974
+   0.01  9  0.0925
+
+For this signal, an eighth symbol reduces the error substantially. The ninth gives each segment its own entry, matching the :doc:`polygonal reconstruction <main_comp>`. Other inputs can respond differently because changing a boundary or a group can affect subsequent assignments. For a numerical check on small inputs, ``tol=0`` and ``alpha=0`` should recover the signal to floating-point accuracy.
+
+.. _missing-values:
+
+Missing values and input shape
+------------------------------
+
+Pass a one-dimensional real sequence of at least two samples. The univariate estimator also accepts a single row or column. For several rows, use :doc:`multivariate`. Infinity and complex values are invalid.
+
+Use ``fillm`` on ``fit``, ``fit_transform`` or ``compress``. The default is ``"bfill"``. Filling works on a copy. The standalone ``fillna`` helper defaults to ``method="zero"``.
+
+.. doctest::
+
+   >>> from fABBA import fillna
+   >>> values = [np.nan, 2, np.nan, 3, np.nan]
+   >>> fillna(values, method="bfill").tolist()
+   [2.0, 2.0, 3.0, 3.0, 0.0]
+   >>> fillna(values, method="ffill").tolist()
+   [0.0, 2.0, 2.0, 3.0, 3.0]
+
+Backward filling uses the next observed value and fills trailing gaps with zero. Forward filling uses the previous value and fills leading gaps with zero. The other choices are ``"zero"``, ``"mean"`` and ``"median"``. Mean and median require at least one observation. Method names are case-insensitive. Use ``model.start_`` after fitting to recover the filled starting value.
 
 Partitioned compression
 -----------------------
 
-For ``fABBA(partition=k, n_jobs=p)``, chunks overlap at their shared endpoints,
-so every sample interval, including any remainder, is retained. Partitioning
-can change the approximation and should be included in reproducibility settings.
-``partition_rate`` derives a chunk count from ``exp(1/rate)`` and the worker
-count; an explicit positive ``partition`` is easier to reason about.
-``n_jobs=-1`` selects available CPUs. Use ``n_jobs=1`` for predictable small runs.
+With ``fABBA(partition=4, n_jobs=2)``, two workers process four chunks. Adjacent chunks share an endpoint and the final chunk includes any remainder. Splitting the signal forces extra boundaries, which can affect the string and the error.
+
+An explicit ``partition`` sets the chunk count, capped at the number of intervals. Alternatively, a positive ``partition_rate`` derives the count from the number of workers and :math:`\exp(1/\mathrm{partition\_rate})`. With neither option set, the estimator compresses the entire series in one pass. For partitioned runs, use ``n_jobs=-1`` for the available CPUs or a positive integer for the worker count.

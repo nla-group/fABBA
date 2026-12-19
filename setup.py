@@ -3,6 +3,7 @@ import numpy
 import os
 from Cython.Build import cythonize
 
+
 ext_modules = [
     Extension("fABBA.extmod.chainApproximation_c",
               ["fABBA/extmod/chainApproximation_c.pyx"]),

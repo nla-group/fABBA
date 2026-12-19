@@ -1,69 +1,38 @@
-Architecture
-============
+How fABBA processes a signal
+============================
 
-Public flow
------------
+.. meta::
+   :description: Follow a signal through input validation, polygonal compression, grouping and reconstruction in the Python and Cython implementations.
 
-.. code-block:: text
+The univariate estimator and the :doc:`functional API <main_comp>` use the same grouping and reconstruction code. The estimator also retains the pieces, codebook, symbol sequence, starting value and sample count for later inspection.
 
-   raw series
-      | _validation.py + fillna: shape, finite values, copied input
-      v
-   fabba.py: estimator orchestration and fitted attributes
-      | compression dispatch
-      +--> extmod/*.pyx: compiled polygonal approximation
-      +--> chainApproximation.py: Python fallback
-      v
-   digitization.py: shared scaling, aggregation, centers, symbols
-      | fabba_agg / separate aggregation backends
-      v
-   Model: centers + alphabets + aggregation diagnostics
-      | inverse_t.py: validated decoding and cumulative length rounding
-      v
-   reconstructed numerical series
+From samples to symbols
+-----------------------
 
-``fABBA.fabba.fABBA`` owns configuration and fitted state. Its digitization
-method delegates to the functional implementation so both APIs use the same
-normalization, grouping and model class. ``Model`` remains importable from its
-historical module to support existing pickle references. ``inverse_t.py`` is
-the shared public univariate reconstruction path.
+1. **Input preparation.** ``_validation.py`` checks the shape, values and tolerances. The estimator converts the input to a floating-point copy and fills missing samples according to ``fillm``.
+2. **Compression.** ``fabba.py`` selects a compiled routine from ``extmod/`` or the Python implementation in ``chainApproximation.py``. The result contains the length, increment and squared error of each line.
+3. **Digitization.** ``digitization.py`` scales the two coordinates, groups the pieces in sorted order and computes the unscaled group means. The resulting :class:`~fABBA.Model` maps characters to those means.
+4. **Reconstruction.** ``inverse_t.py`` looks up the center for each character, rounds cumulative endpoints and integrates the increments from the starting value. An unknown character raises ``ValueError``.
 
-``fABBA.jabba`` implements joint and quantized approximations. Decode each
-sequence with the same model variant and codebook used to encode it.
+The :doc:`api_reference` lists the fitted attributes. See :doc:`serialization` for the data required to reconstruct a signal in another process.
 
-Source layout
--------------
+Shared and partitioned series
+-----------------------------
 
-* ``fABBA/`` contains the Python modules, Cython sources and example datasets.
-* ``tests/`` contains the numerical regression tests.
-* ``example/`` contains the programs used in the :doc:`examples` guide.
-* ``doc/source/`` contains the Sphinx documentation.
-* ``exp/`` and ``paper/`` contain the research experiments and publication files.
+In univariate ``fABBA``, adjacent partitions share a boundary sample, so the pieces still describe one continuous path. A single starting value anchors the reconstruction. The partition count can change where segments begin and end.
+
+In ``JABBA``, separate rows share an alphabet and keep their own starting values. When JABBA partitions a one-dimensional input, each chunk is an independent series, including any remainder samples. The decoder joins the reconstructed chunks. See :doc:`multivariate` for the shape conventions and :doc:`extension` for the quantized variants.
 
 Native extensions
 -----------------
 
-Cython generates C files under ``build/cython`` from the ``.pyx`` sources.
-The compiler builds the extensions for the target platform and interpreter.
-The Windows aggregation modules share their implementation with the other
-platforms. They keep their existing module names for import compatibility.
-See :doc:`installation` for compiler requirements and NumPy integer types.
+Cython generates C files under ``build/cython`` from the ``.pyx`` sources. The compiler builds extensions for the target platform and interpreter. The Windows aggregation modules share their implementation with the other platforms while keeping their platform-specific module names. The :doc:`installation` guide explains how to identify the active backend.
 
-Validation and reconstruction
------------------------------
+Repository layout
+-----------------
 
-The univariate estimator requires at least two samples and rejects infinity,
-ambiguous matrices and invalid tolerances. Both ``tol`` and ``alpha`` accept
-zero. Custom alphabets must contain unique single characters. An unknown
-symbol raises ``ValueError`` during decoding.
-
-NaN filling and length quantization leave the input arrays unchanged.
-Univariate reconstruction rounds cumulative lengths to the sample grid.
-The fitted estimator exposes the polygonal pieces in ``pieces_``, the initial
-value in ``start_`` and the sample count in ``n_samples_``. See
-:doc:`serialization` for codebook export and import.
-
-Partitioned fABBA overlaps neighboring partitions at their shared endpoint
-to preserve all intervals. JABBA treats chunks of a single series as
-independent signals and records a starting value for each one. Both methods
-include the final partial partition.
+* ``fABBA/`` contains the Python package, Cython sources and datasets. The joint and quantized estimators live in ``fABBA/jabba/``.
+* ``example/`` contains the four programs in :doc:`examples`.
+* ``tests/`` and ``tools/`` contain numerical tests and wheel validation scripts.
+* ``doc/source/`` contains the Sphinx pages and their images.
+* ``exp/`` and ``paper/`` contain research experiments and publication files.

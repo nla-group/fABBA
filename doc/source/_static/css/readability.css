@@ -1,0 +1,10 @@
+.rst-content .wy-table-responsive table th,
+.rst-content .wy-table-responsive table td {
+    white-space: normal;
+    vertical-align: top;
+}
+
+.rst-content .wy-table-responsive table code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
