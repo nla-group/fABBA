@@ -33,6 +33,33 @@ class ExtensionTests(unittest.TestCase):
                 assert_allclose(pieces[:, 0], np.ones(4))
                 assert_allclose(pieces[:, 1], np.diff(x))
 
+    def test_native_compression_initial_state(self):
+        from fABBA.extmod import chainApproximation_c, chainApproximation_cm
+        from fABBA.jabba import compmem
+
+        for compress in (chainApproximation_c.compress, chainApproximation_cm.compress,
+                         compmem.compress, compmem.compress_fp):
+            endpoint = compress is compmem.compress_fp
+            with self.subTest(kernel=compress):
+                # Direct kernel calls can skip the loop entirely.
+                for x in (np.array([]), np.array([7.])):
+                    pieces = compress(x)
+                    self.assertIs(type(pieces), np.ndarray if endpoint else list)
+                    np.testing.assert_array_equal(pieces, np.zeros((1, 4 if endpoint else 3)))
+                # The first accepted interval replaces the initial state.
+                expected = [[1., 5., -2., 0.]] if endpoint else [[1., -2., 0.]]
+                np.testing.assert_array_equal(compress(np.array([7., 5.])), expected)
+
+    def test_lexicographic_aggregation_with_ties(self):
+        from fABBA.extmod import fabba_agg_c
+
+        points = np.array([[3., 0.], [1., 0.], [1., 4.], [1., .05],
+                           [1.125, 0.], [3., 0.], [1., -1.]])
+        labels, starts = fabba_agg_c.aggregate(points, "lexi", .25)
+        np.testing.assert_array_equal(labels, [3, 1, 2, 1, 1, 3, 0])
+        np.testing.assert_array_equal(starts, [[6, 0, 1, 1., -1.], [1, 1, 3, 1., 0.],
+                                               [2, 2, 1, 1., 4.], [0, 3, 2, 3., 0.]])
+
     def test_index_buffers_in_all_aggregation_kernels(self):
         # Default NumPy int and C long have different widths on some Windows
         # NumPy versions. np.intp matches argsort indices on all supported ABIs.

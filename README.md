@@ -101,13 +101,13 @@ The [examples guide](https://fabba.readthedocs.io/en/latest/examples.html) inclu
 
 ## References
 
-Cite the software and the method used in your work. BibTeX entries for the methods are available in [CITATION.bib](https://github.com/nla-group/fABBA/blob/master/CITATION.bib).
+Cite the software and the method used in your work. BibTeX entries for all five references are available in [CITATION.bib](https://github.com/nla-group/fABBA/blob/master/CITATION.bib).
 
 1. **fABBA software** — Chen, X. & Güttel, S. (2024). [fABBA: A Python library for the fast symbolic approximation of time series](https://doi.org/10.21105/joss.06294). *Journal of Open Source Software*, 9(95), 6294.
 2. **fABBA method** — Chen, X. & Güttel, S. (2023). [An efficient aggregation method for the symbolic representation of temporal data](https://doi.org/10.1145/3532622). *ACM Transactions on Knowledge Discovery from Data*, 17(1), 1–22.
 3. **JABBA** — Chen, X. (2024). [Parallel Two-Stage Approach for Joint Symbolic Approximation of Time Series](https://arxiv.org/abs/2401.00109).
-4. **QABBA** — Carson, E., Chen, X., & Kang, C. (2025). [Quantized symbolic time series approximation](https://arxiv.org/abs/2411.15209).
-5. **XABBA / LLM-ABBA** — Carson, E., Chen, X., & Kang, C. (2024). [LLM-ABBA: Understanding time series via symbolic approximation](https://arxiv.org/abs/2411.18506).
+4. **QABBA** — Carson, E., Chen, X., He, F., & Kang, C. (2026). [QABBA: Symbolic Time-Series Compression via Integer-Quantized Aggregation](https://arxiv.org/abs/2411.15209v4). arXiv:2411.15209v4.
+5. **XABBA / LLM-ABBA** — Chen, X., Carson, E., & Kang, C. (2026). [LLM-ABBA: Understanding Time Series via Symbolic Approximation](https://doi.org/10.1109/TSP.2026.3662011). *IEEE Transactions on Signal Processing*, 74, 1218–1232. [Preprint](https://arxiv.org/abs/2411.18506).
 
 ## License
 

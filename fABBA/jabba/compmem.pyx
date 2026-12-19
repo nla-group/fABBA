@@ -30,7 +30,8 @@ cpdef compress(double[:] ts, double tol=0.5, double max_len=np.finfo(float).max)
     cdef double epsilon =  np.finfo(float).eps
     
     cdef double t_st, t_ed
-    cdef double inc, lastinc, err, lasterr
+    cdef double inc, err
+    cdef double lastinc = 0.0, lasterr = 0.0
     
     while end < len_t:
         t_st = ts[start]
@@ -78,7 +79,8 @@ cpdef compress_fp(double[:] ts, double tol=0.5, double max_len=np.finfo(float).m
     cdef double epsilon =  np.finfo(float).eps
     
     cdef double t_st, t_ed
-    cdef double inc, lastinc, err, lasterr
+    cdef double inc, err
+    cdef double lastinc = 0.0, lasterr = 0.0, last_t_ed = 0.0
     
     while end < len_t:
         t_st = ts[start]

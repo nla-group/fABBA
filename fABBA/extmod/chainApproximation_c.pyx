@@ -39,7 +39,8 @@ def compress(np.ndarray[np.float64_t, ndim=1] ts, double tol=0.5, int max_len=-1
     cdef double epsilon =  np.finfo(float).eps
     
     cdef double t_st, t_ed
-    cdef double inc, lastinc, err, lasterr
+    cdef double inc, err
+    cdef double lastinc = 0.0, lasterr = 0.0
     
     while end < len_t:
 

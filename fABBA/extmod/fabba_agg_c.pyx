@@ -73,7 +73,8 @@ cpdef aggregate(np.ndarray[np.float64_t, ndim=2] data, str sorting, double tol=0
         sort_vals = np.linalg.norm(data, ord=1, axis=1)
         ind = np.argsort(sort_vals)
     else:
-        ind = np.lexsort((data[:,1], data[:,0]), axis=0) 
+        sort_vals = data[:, 1]  # Secondary key for equal first coordinates.
+        ind = np.lexsort((sort_vals, data[:, 0]), axis=0)
 
     # else: # no sorting
     #     ind = np.arange(len_ind)

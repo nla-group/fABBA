@@ -72,6 +72,8 @@ Both ``QABBA`` and ``XABBA`` quantize the two coordinates of a shared codebook. 
      - Endpoint value
      - Interpolate from the previous endpoint to the decoded value.
 
+The `QABBA paper <https://arxiv.org/abs/2411.15209v4>`_ analyzes how integer quantization affects reconstruction error. The `LLM-ABBA paper <https://doi.org/10.1109/TSP.2026.3662011>`_ explains how encoding endpoints can limit drift when decoding predicted symbols.
+
 For example, a piece that rises from 5 to 7 has second coordinate 2 in QABBA and 7 in XABBA before quantization. In both constructors, ``bits_for_len`` controls duration precision and ``bits_for_inc`` controls the second coordinate. Their defaults are 8 and 16 bits respectively.
 
 .. testcode::
