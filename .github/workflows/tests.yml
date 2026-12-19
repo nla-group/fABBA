@@ -13,7 +13,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ['3.9', '3.12', '3.13', '3.14']
         backend: [compiled, python]
-    runs-on: ${{ matrix.os }}
+    # setup-python has CPython 3.9 builds for Ubuntu 24.04 but not 26.04.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && matrix.python == '3.9' && 'ubuntu-24.04' || matrix.os }}
     env:
       FABBA_NO_EXTENSIONS: ${{ matrix.backend == 'python' && '1' || '0' }}
     steps:
@@ -40,6 +41,13 @@ jobs:
             python example/shared_codebook.py
             python example/tolerance_sweep.py
           fi
+      - name: Recheck the installed wheel with the NumPy version from issue 8
+        if: runner.os == 'Windows' && matrix.python == '3.14' && matrix.backend == 'compiled'
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pip install --only-binary=:all: numpy==2.4.6
+          python tools/check_wheel.py
   docs:
     runs-on: ubuntu-latest
     steps:

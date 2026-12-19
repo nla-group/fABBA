@@ -26,7 +26,7 @@ already passed on every remote runner.
    * - macOS
      - Apple Silicon arm64
      - 3.9–3.14
-     - Native macos-14 runner
+     - Native macos-15 runner
    * - Linux with glibc
      - x86_64
      - 3.9–3.14

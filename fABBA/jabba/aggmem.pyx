@@ -54,7 +54,7 @@ cpdef aggregate(double[:,:] data, str sorting, double tol=0.5):
     cdef double[:, :] U1, _  # = np.empty((len_ind, ), dtype=float)
     cdef np.intp_t[:] ind # = np.empty((len_ind, ), dtype=np.intp)
     cdef Py_ssize_t sp # starting point index
-    cdef unsigned int lab=0, num_group #, nr_dist=0
+    cdef Py_ssize_t lab = 0, num_group
     cdef double[:] clustc # starting point coordinates
     cdef double dist
     cdef np.intp_t[:] labels = np.full(len_ind, -1, dtype=np.intp)
@@ -156,11 +156,11 @@ cpdef aggregate_1d(double[:] data, double tol=0.5):
     cdef list splist = list() # store the starting points
     cdef double[:] sort_vals = np.squeeze(data)
     cdef double dat, clustc
-    cdef int len_ind = len(sort_vals)
+    cdef Py_ssize_t len_ind = len(sort_vals)
     cdef np.intp_t[:] ind = np.argsort(sort_vals) # order by increasing size
     
     cdef Py_ssize_t lab = 0
-    cdef list labels = [-1]*len_ind
+    cdef np.intp_t[:] labels = np.full(len_ind, -1, dtype=np.intp)
     cdef Py_ssize_t nr_dist = 0 
     cdef Py_ssize_t sp, num_group, i, j
     
@@ -196,5 +196,5 @@ cpdef aggregate_1d(double[:] data, double tol=0.5):
         # respectively store starting point
         # index, label, number of neighbor objects, center (starting point).
         lab += 1
-    return np.array(labels), splist
+    return np.asarray(labels), splist
 

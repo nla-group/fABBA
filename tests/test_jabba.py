@@ -7,6 +7,20 @@ from fABBA.fabba import NotFittedError
 
 
 class JABBATests(unittest.TestCase):
+    def test_intermittent_sales_input_dtypes(self):
+        # Issue 8: the aggregation labels and sort indices are internal buffers.
+        sales = [[0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0],
+                 [0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0]]
+        for dtype in (np.int32, np.int64, np.float64):
+            with self.subTest(dtype=dtype):
+                data = np.array(sales, dtype=dtype)
+                model = JABBA(tol=0.01, alpha=0.1, verbose=0)
+                symbols = model.fit_transform(data, n_jobs=1)
+                assert_allclose(model.inverse_transform(symbols, n_jobs=1), data)
+                encoded, starts = model.transform(data, n_jobs=1)
+                decoded = model.inverse_transform(encoded, start_set=starts, n_jobs=1)
+                assert_allclose(decoded, data)
+
     def test_training_and_heldout_codebook(self):
         t=np.linspace(0,12,120)
         train=np.array([np.sin(t),np.cos(t)])

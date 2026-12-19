@@ -3,7 +3,6 @@ import warnings
 import numpy as np
 import pandas as pd
 import collections
-import platform
 import itertools
 from collections import defaultdict
 from dataclasses import dataclass
@@ -19,11 +18,7 @@ try:
     # # %load_ext Cython
     # !python3 setup.py build_ext --inplace
     from .compmem import compress
-    if platform.system() == 'Linux':
-        from .aggmem import aggregate # cython with memory view
-    else:
-        from .aggwin import aggregate # cython with memory view
-    
+    from .aggmem import aggregate
     from .inversetc import *
 except ModuleNotFoundError:
     warnings.warn("cython fail.")

@@ -22,13 +22,8 @@ try:
     try:# cython with memory view
         from .separate.aggregation_cm import aggregate as aggregate_fc 
         from .extmod.chainApproximation_cm import compress
-        import platform
-        
-        if platform.system() != 'Windows':
-            from .extmod.fabba_agg_cm import aggregate as aggregate_fabba 
-        else:
-            from .extmod.fabba_agg_cm_win import aggregate as aggregate_fabba 
-        
+        from .extmod.fabba_agg_cm import aggregate as aggregate_fabba
+
     except ModuleNotFoundError:
         from .extmod.chainApproximation_c import compress
         from .separate.aggregation_c import aggregate as aggregate_fc 

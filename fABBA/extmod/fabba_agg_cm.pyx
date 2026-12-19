@@ -60,7 +60,7 @@ cpdef aggregate(double[:,:] data, str sorting, double tol=0.5):
     cdef double[:, :] U1, _  # = np.empty((len_ind, ), dtype=float)
     cdef np.intp_t[:] ind # = np.empty((len_ind, ), dtype=np.intp)
     cdef Py_ssize_t sp # starting point index
-    cdef unsigned int lab=0, num_group # , nr_dist=0
+    cdef Py_ssize_t lab = 0, num_group
     cdef double[:] clustc # starting point coordinates
     cdef double dist
     cdef np.intp_t[:] labels = np.full(len_ind, -1, dtype=np.intp)

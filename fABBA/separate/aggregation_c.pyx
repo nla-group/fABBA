@@ -50,18 +50,18 @@ cpdef aggregate(np.ndarray[np.float64_t, ndim=2] data, str sorting="norm", float
         distance computation calculations
     """
     
-    cdef unsigned int num_group
-    cdef unsigned int fdim = data.shape[1] # feature dimension
-    cdef unsigned int len_ind = data.shape[0] # size of data
-    cdef unsigned int sp # sp: starting point
-    cdef unsigned int lab = 0 # lab: class
+    cdef Py_ssize_t num_group
+    cdef Py_ssize_t fdim = data.shape[1] # feature dimension
+    cdef Py_ssize_t len_ind = data.shape[0] # size of data
+    cdef Py_ssize_t sp # sp: starting point
+    cdef Py_ssize_t lab = 0 # lab: class
     cdef double dist # distance 
     cdef np.ndarray[np.intp_t, ndim=1] labels = np.zeros(len_ind, dtype=np.intp) - 1
     cdef list splist = list() # store the starting points
     cdef np.ndarray[np.float64_t, ndim=1] sort_vals = np.empty((len_ind, ), dtype=float)
     cdef np.ndarray[np.float64_t, ndim=1] clustc = np.empty((fdim, ), dtype=float)
     cdef np.ndarray[np.intp_t, ndim=1] ind = np.empty((len_ind, ), dtype=np.intp)
-    cdef unsigned int i, j, coord, c
+    cdef Py_ssize_t i, j, coord
     
     if sorting == "norm": 
         sort_vals = np.linalg.norm(data, ord=2, axis=1)

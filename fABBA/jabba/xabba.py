@@ -18,17 +18,12 @@ from typing import List, Tuple, Any
 from joblib import parallel_backend
 import warnings
 
-import platform
 
 try:
     # # %load_ext Cython
     # !python3 setup.py build_ext --inplace
     from .comp import compress_fp
-    if platform.system() == 'Linux':
-        from .aggmem import aggregate # cython with memory view
-    else:
-        from .aggwin import aggregate # cython with memory view
-    
+    from .aggmem import aggregate
     from .inversetc import inv_transform_fp
     
 except ModuleNotFoundError:

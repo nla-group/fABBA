@@ -44,12 +44,14 @@ class ExtensionTests(unittest.TestCase):
             with self.subTest(module=name):
                 labels, _ = module.aggregate(points.copy(), sorting, 0.05)
                 labels = np.asarray(labels)
+                self.assertEqual(labels.dtype, np.dtype(np.intp))
                 self.assertEqual(labels.shape, (3,))
                 self.assertEqual(labels[0], labels[1])
                 self.assertNotEqual(labels[0], labels[2])
             if hasattr(module, "aggregate_1d"):
                 with self.subTest(module=name, dimensions=1):
                     labels, _ = module.aggregate_1d(np.array([0., 0.01, 2.]), 0.05)
+                    self.assertEqual(labels.dtype, np.dtype(np.intp))
                     self.assertEqual(len(labels), 3)
                     self.assertEqual(labels[0], labels[1])
                     self.assertNotEqual(labels[0], labels[2])
