@@ -1,10 +1,12 @@
-include LICENSE README.md README.rst MAINTENANCE.md
+include LICENSE README.md CHANGELOG.md CITATION.bib
 recursive-include fABBA *.pyx
+include runtest.py
 recursive-include tests *.py
 recursive-include tools *.py
 recursive-include ci *.txt
 recursive-include example *.py
 recursive-include doc *.rst *.py *.css *.png
+include doc/requirements.txt
 prune build
 prune exp
-global-exclude __pycache__ *.py[cod] *.so *.pyd
+global-exclude __pycache__ *.py[cod] *.so *.pyd *.c *.o *.obj *.lib *.exp

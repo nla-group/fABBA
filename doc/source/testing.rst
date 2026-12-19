@@ -8,30 +8,22 @@ From a fresh virtual environment in the repository root::
 
    python -m pip install -e ".[test,docs]"
    python -m unittest discover -s tests -v
-   python runtest.py
+   python -m unittest discover -s tools -p "test_release.py" -v
    python -m build
    python -m sphinx -W --keep-going -b html doc/source doc/_build/html
    python -m sphinx -W --keep-going -b doctest doc/source doc/_build/doctest
 
-``runtest.py`` is a compatibility entry point for the same unittest suite;
-there is no need to run both test commands routinely. ``python -m pytest`` also
-collects this suite and is limited to ``tests/`` to avoid historical experiments.
+``python runtest.py`` runs the same numerical suite as
+``python -m unittest discover -s tests``. Pytest also collects tests under
+``tests/``. The tests under ``tools/`` check the release archive validator.
 
-A source build without Cython extensions is explicitly selectable::
+To compare the Python and compiled implementations, follow the build options
+in :doc:`installation` and install each wheel in a separate environment.
+Run tests outside the source directory so Python imports the installed
+package.
 
-   # macOS / Linux
-   FABBA_NO_EXTENSIONS=1 python -m pip install .
-   # Windows PowerShell
-   $env:FABBA_NO_EXTENSIONS = "1"
-   python -m pip install .
-
-Use fresh environments and clean build output when switching backends. Merely
-setting this variable at runtime does not unload already installed extensions.
-The CI builds wheels from source distributions and tests them outside the
-checkout, including an assertion that the requested backend is loaded.
-
-What convergence means here
----------------------------
+Numerical accuracy
+------------------
 
 The suite tests per-segment squared-error budgets and the total polygonal error
 bound, preservation of endpoints and sample count, and reconstruction in the
@@ -44,27 +36,12 @@ Other regression contracts include malformed inputs, NaN boundary handling,
 non-mutation, zero-variance grouping, custom alphabets, decoding errors,
 functional/estimator equivalence, JSON/pickle roundtrips, partition remainders
 in fABBA and JABBA, and avoiding plotting initialization during package import.
-Compiled/Python compression parity runs when extensions are available; its
-explicit skip is expected in the Python-only matrix jobs.
+Tests that require native modules run only when extensions are installed.
 
-Automation and limits
----------------------
+Native wheels
+-------------
 
-The Tests workflow covers Linux/macOS/Windows with Python 3.9, 3.12, 3.13 and 3.14,
-in compiled and Python-only modes. A separate job builds documentation with
-warnings treated as errors and executes doctests. The Docker workflow builds
-an installable notebook image; the publication workflow builds the paper PDF.
-These definitions are only exercised remotely after changes are pushed.
-
-The most recent inspected failing GitHub Pages run (28744936821) built its
-artifact successfully, then failed in deployment with ``Deployment failed,
-try again later`` while synchronizing files. This was a hosting-stage failure,
-not a Python test or Sphinx error. A local source change cannot verify that
-GitHub's deployment service has recovered. See ``MAINTENANCE.md`` for the
-local verification record and remaining environment-specific checks.
-
-Research variants, GPU backends, external datasets and performance claims need
-separate validation before use in a specific application. Passing the core
-suite is not a proof of correctness for every variant or every input scale.
-
-See :doc:`installation` and :doc:`releasing` for native wheel and NumPy ABI release gates.
+``tools/check_wheel.py`` checks that the installed package loads all 12
+extensions and uses the compiled backend. It runs the numerical tests and
+the four programs in :doc:`examples`. A skipped test fails this check.
+See :doc:`releasing` for platform and NumPy compatibility checks.

@@ -3,6 +3,15 @@ __pycache__/
 *.so
 *.pyd
 *.egg-info/
+build/
+dist/
+*.o
+*.obj
+*.lib
+*.exp
+/fABBA/extmod/*.c
+/fABBA/separate/*.c
+/fABBA/jabba/*.c
 .venv/
 .pytest_cache/
 .coverage

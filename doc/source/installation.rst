@@ -1,79 +1,63 @@
 Installation, native extensions and platform support
 ====================================================
 
-For a release whose wheel checks have passed, pip selects a precompiled wheel
-for the Python interpreter, OS and CPU architecture. **Installing that wheel
-does not require the user to install Cython or a C compiler.** The wheel already
-contains the compiled modules. Building from the source distribution does
-require native build tools.
+Install from PyPI
+-----------------
 
-The local workflow defines the following release targets. This table describes
-the required build/test matrix, not a claim that unpublished local changes have
-already passed on every remote runner.
+fABBA requires Python 3.9 or later and NumPy >= 1.24, < 3.
+Create a virtual environment and activate it for your shell.
 
-.. list-table:: Required wheel coverage (33 wheels per release)
+.. code-block:: bash
+
+   python -m venv .venv
+   source .venv/bin/activate  # macOS or Linux
+
+.. code-block:: powershell
+
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+
+Install the package in the active environment::
+
+   python -m pip install --upgrade pip
+   python -m pip install fABBA
+
+When a matching wheel is available, pip installs the compiled extensions
+without a local C compiler. To require binary packages for fABBA and all
+dependencies, run ``python -m pip install --only-binary=:all: fABBA``.
+
+Wheel compatibility
+-------------------
+
+The :doc:`release workflow <releasing>` targets standard 64-bit CPython
+interpreters with the GIL enabled.
+
+.. list-table:: Native wheel targets
    :header-rows: 1
-   :widths: 24 20 20 36
 
-   * - Platform
+   * - System
      - Architecture
      - CPython
-     - Build and test environment
+   * - Linux with glibc 2.28 or later
+     - x86_64, aarch64
+     - 3.9–3.14
    * - macOS
-     - Intel x86_64
+     - Intel x86_64, Apple Silicon arm64
      - 3.9–3.14
-     - Native macos-15-intel runner
-   * - macOS
-     - Apple Silicon arm64
-     - 3.9–3.14
-     - Native macos-15 runner
-   * - Linux with glibc
-     - x86_64
-     - 3.9–3.14
-     - manylinux_2_28 on Ubuntu x86_64
-   * - Linux with glibc
-     - aarch64
-     - 3.9–3.14
-     - manylinux_2_28 on Ubuntu ARM64
    * - Windows
-     - x64 (AMD64)
+     - x64
      - 3.9–3.14
-     - Native Windows x64 runner and MSVC
    * - Windows
      - ARM64
      - 3.12–3.14
-     - Native windows-11-arm runner and MSVC
 
-These are standard CPython builds with the GIL, using 64-bit interpreters.
-PyPy, free-threaded Python, 32-bit systems, Alpine/musl, and other CPU
-architectures are outside this release wheel matrix. Do not interpret
-``requires-python >= 3.9`` as a certification of every future interpreter ABI.
+macOS builds request a minimum deployment target of 11.0. Python and the
+scientific dependencies may require a newer OS. On Apple Silicon, Python
+running under Rosetta selects Intel wheels. Run ``python -m pip debug --verbose``
+to inspect the wheel tags accepted by the current interpreter.
 
-Linux wheels target glibc 2.28 or newer. macOS wheels request deployment target
-11.0, but the full installation also depends on NumPy/SciPy and other packages:
-their wheels can require a newer OS, especially on newer Python versions.
-The native CI OS versions above are the tested baseline, not every historical
-OS version capable of loading an individual fABBA binary. Windows must also
-meet the selected CPython version's own OS requirements.
-
-Install a tested release
-------------------------
-
-Use a virtual environment and a current pip::
-
-   python -m venv .venv
-   # macOS / Linux:
-   source .venv/bin/activate
-   # Windows PowerShell:
-   # .venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   python -m pip install --only-binary=:all: fABBA
-
-The binary-only command intentionally fails if the package or one of its
-dependencies has no compatible wheel. It does not silently start an unexpected
-local compiler build. Run ``python -m pip debug --verbose`` to inspect the
-platform tags accepted by the current interpreter. On Apple Silicon, an Intel
-Python running under Rosetta selects Intel wheels, not native ARM wheels.
+For platforms outside these targets, including Alpine Linux with musl, check
+the availability of dependencies before building from source.
 
 Check that native code is active
 --------------------------------
@@ -95,15 +79,10 @@ This program performs a numerical roundtrip and displays the selected backend::
    np.testing.assert_allclose(y, x, atol=1e-12)
    print(backend.__file__)
 
-The release workflow goes further: ``tools/check_wheel.py`` verifies active
-backend dispatch, imports and exercises **all 12 Cython modules**, rejects
-skipped compiled tests, and executes the four self-contained gallery scripts
-outside the checkout.
-
 Build from source
 -----------------
 
-For source development or an intentional local rebuild, first install:
+Install the tools for your operating system.
 
 * macOS: Xcode Command Line Tools (``xcode-select --install``).
 * Windows: Visual Studio Build Tools with the **Desktop development with C++**
@@ -112,44 +91,43 @@ For source development or an intentional local rebuild, first install:
 * Debian/Ubuntu Linux: ``build-essential`` and the development headers for the
   selected Python (for system Python, typically ``python3-dev``).
 
-Then install from a checkout or force the release source distribution::
+Install from the repository root or build a published source distribution::
 
    python -m pip install --upgrade pip
    python -m pip install .
    # Alternatively, rebuild a published version from its sdist:
    python -m pip install --no-binary=fABBA --no-cache-dir fABBA
 
-PEP 517 build isolation installs setuptools, Cython and NumPy headers from
-``pyproject.toml``. Do not use ``--no-build-isolation`` unless you deliberately
-manage compatible build dependencies. Normal source builds fail visibly when
-an extension cannot compile; they do not silently omit failing extensions.
+Build isolation installs setuptools, Cython and NumPy headers as specified in
+``pyproject.toml``. For development, use ``python -m pip install -e .``.
 
-An explicit compiler-free fallback remains available::
+Python-only installation
+------------------------
 
-   # macOS / Linux:
+To skip compilation of the fABBA extensions, install from the repository
+root with the build variable ``FABBA_NO_EXTENSIONS`` set to ``1``.
+NumPy, SciPy and other dependencies still need compatible distributions.
+
+.. code-block:: bash
+
    FABBA_NO_EXTENSIONS=1 python -m pip install .
-   # Windows PowerShell:
+
+.. code-block:: powershell
+
    $env:FABBA_NO_EXTENSIONS = "1"
-   python -m pip install .
-   Remove-Item Env:FABBA_NO_EXTENSIONS
+   try { python -m pip install . }
+   finally { Remove-Item Env:FABBA_NO_EXTENSIONS }
 
-This fallback is not a compiled installation and is not published by the native
-wheel workflow. Remove this environment setting before building native wheels.
+The setting applies at build time. Changing it after installation leaves
+the installed backend unchanged.
 
-NumPy ABI and Windows integer widths
-------------------------------------
+NumPy compatibility
+-------------------
 
-Build requirements use NumPy 2.x headers and Cython >= 3.1.3. The runtime NumPy
-range is >= 1.24 and < 3. NumPy documents that extensions compiled against 1.x
-cannot run on 2.x, while properly built 2.x extensions can also support 1.x.
-The release workflow therefore retests the **actual candidate wheels** under
-NumPy 1.24 on Python 3.9 and NumPy 1.26 on Python 3.12 for Linux, Windows x64
-and macOS. Windows ARM64 uses NumPy 2.x wheels.
+Native builds use NumPy 2.x headers and Cython 3.1.3 or later in the 3.x
+series. The extensions use ``np.intp_t`` for index and label buffers in
+Cython and ``dtype=np.intp`` for the corresponding NumPy arrays. This keeps
+the buffer types consistent on 64-bit Windows, where C ``long`` is 32 bits.
 
-Index and label buffers use ``np.intp_t`` with explicit ``dtype=np.intp``.
-They no longer assume that C ``long`` and NumPy's default integer have the same
-width on Windows, Unix, NumPy 1.x and NumPy 2.x.
-
-See :doc:`releasing` for the publication checklist, and the primary references:
-`NumPy downstream compatibility guide <https://numpy.org/doc/stable/dev/depending_on_numpy.html>`_
-and `cibuildwheel platform documentation <https://cibuildwheel.pypa.io/en/stable/platforms/>`_.
+See the `NumPy downstream compatibility guide <https://numpy.org/doc/stable/dev/depending_on_numpy.html>`_
+for details on building extensions that support both NumPy 1.x and 2.x.

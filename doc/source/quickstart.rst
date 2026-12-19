@@ -1,22 +1,8 @@
 Installation and first reconstruction
 =====================================
 
-Install a release in a virtual environment::
-
-   python -m venv .venv
-   # macOS / Linux:
-   source .venv/bin/activate
-   # Windows PowerShell: .venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   python -m pip install fABBA
-
-This checkout declares Python 3.9 or later and NumPy 1.24 or later. The CI matrix
-covers Python 3.9, 3.12, 3.13 and 3.14 on Linux, macOS and Windows. It tests compiled
-and Python-only installations. Other versions are not all covered by that matrix.
-When a matching wheel is unavailable, pip builds the Cython extensions and needs
-a C compiler. A local development installation is ``python -m pip install -e .``.
-For a compiler-free source build, set ``FABBA_NO_EXTENSIONS=1`` before installation
-(see :doc:`testing`). NumPy and SciPy still need suitable binary distributions.
+Follow :doc:`installation` to install fABBA in a virtual environment.
+The example below uses NumPy and the univariate estimator.
 
 A complete example
 ------------------
@@ -38,10 +24,10 @@ This example generates its own data and requires no downloads or plot window.
    >>> print("samples:", len(x), "symbols:", len(symbols))  # doctest: +SKIP
    >>> rmse = np.sqrt(np.mean((x - reconstructed) ** 2))
 
-``fit`` returns the estimator. ``fit_transform`` returns a string by default;
-with ``return_list=True`` it returns the symbol array. Neither returns a
-``(string, centers)`` tuple. Learned entries are available as
-``model.parameters.centers`` and ``model.parameters.alphabets``.
+``fit`` returns the estimator. ``fit_transform`` returns a string by default
+or an array of symbols with ``return_list=True``. The fitted codebook is
+available through ``model.parameters.centers`` and
+``model.parameters.alphabets``.
 
 ``inverse_transform`` defaults to ``start=0``. Supply the original first value
 to preserve the vertical position. With NaN filling, use the **filled** first
@@ -78,5 +64,3 @@ After the example above, display the signal with::
    plt.ylabel("value")
    plt.legend()
    plt.show()
-
-See :doc:`installation` and :doc:`releasing` for native wheel and NumPy ABI release gates.

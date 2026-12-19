@@ -1,383 +1,237 @@
-
-## fABBA:  An efficient symbolic time series approximation method
-
+# fABBA
 
 [![Tests](https://github.com/nla-group/fABBA/actions/workflows/tests.yml/badge.svg)](https://github.com/nla-group/fABBA/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/fABBA?color=2563eb)](https://pypi.org/project/fABBA/)
 [![Download Status](https://static.pepy.tech/badge/fABBA)](https://pypi.org/project/fABBA/)
 [![Documentation](https://readthedocs.org/projects/fabba/badge/?version=latest)](https://fabba.readthedocs.io/)
-[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-059669)](LICENSE)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-059669)](https://github.com/nla-group/fABBA/blob/master/LICENSE)
 [![DOI](https://joss.theoj.org/papers/10.21105/joss.06294/status.svg)](https://doi.org/10.21105/joss.06294)
 
-> **Start here:** [Quickstart](doc/source/quickstart.rst) · [Runnable examples](doc/source/examples.rst) · [Parameter guide](doc/source/parameters.rst) · [Codebook export](doc/source/serialization.rst) · [Architecture](doc/source/architecture.rst)
+fABBA turns a time series into a string of symbols. It fits a polygonal
+chain to the data, then groups segments with similar durations and changes
+in value. Each group gets a symbol. The string, the codebook and the first
+sample let you reconstruct an approximation of the original signal.
 
-### Native installation and releases
+- Use **fABBA** for a single series when you want the data and a tolerance to
+  determine the alphabet size. It sorts the segments to speed up grouping.
+- Use **ABBA** for k-means clustering with a chosen number of groups.
+- Use **JABBA** for a shared codebook across series or channels. This gives
+  symbols the same meaning across training and test examples.
 
-The [installation guide](doc/source/installation.rst) explains precompiled
-wheels, source builds and Cython diagnostics. The [release workflow](doc/source/releasing.rst)
-requires 33 wheels across macOS Intel/Apple Silicon, Linux x86_64/ARM64 and
-Windows x64/ARM64. It validates every extension and NumPy ABI compatibility
-before assembling a complete PyPI candidate. These are release gates; local
-configuration alone does not certify that every remote platform has passed.
+[Quickstart](https://fabba.readthedocs.io/en/latest/quickstart.html) ·
+[Examples](https://fabba.readthedocs.io/en/latest/examples.html) ·
+[Parameters](https://fabba.readthedocs.io/en/latest/parameters.html) ·
+[Saving a codebook](https://fabba.readthedocs.io/en/latest/serialization.html)
 
-### A complete numerical roundtrip
+## Installation
 
-```python
-import numpy as np
-from fABBA import fABBA
-
-x = 5 + np.sin(np.linspace(0, 4 * np.pi, 200))
-model = fABBA(tol=0.01, alpha=0.1, verbose=0)
-symbols = model.fit_transform(x)
-y = np.asarray(model.inverse_transform(symbols, start=x[0]))
-print("symbols:", symbols)
-print("RMSE:", np.sqrt(np.mean((x - y) ** 2)))
-print("centers [length, increment]:", model.parameters.centers)
-codebook = model.parameters.to_dict()  # JSON-compatible; retain symbols and start too
-```
-
-Symbolization is lossy. `tol` bounds polygonal compression error; it is not a
-bound on final symbolic reconstruction RMSE. Symbol meanings belong to their
-codebook. Use `JABBA` to encode several series with one shared codebook.
-
-After installing this checkout, run the self-contained examples:
+Use Python 3.9 or later with NumPy 1.24 or later in the 1.x or 2.x series.
+Install from PyPI in a virtual environment on Windows, macOS or Linux.
 
 ```bash
-python example/toy_models.py        # constant, linear, periodic, step, noisy signals
-python example/export_codebook.py   # JSON export and an independent decoder
-python example/tolerance_sweep.py   # polygonal versus symbolic error
-python example/shared_codebook.py   # train/test features with JABBA
+python -m pip install fABBA
 ```
 
+The package is also available from [conda-forge](https://anaconda.org/conda-forge/fabba).
 
-The ABBA methods provide a fast and accurate symbolic approximation of temporal data, making them well-suited for tasks such as compression, clustering, and classification. The ``fABBA`` library is a Python-based implementation designed to efficiently apply ABBA methods. It achieves this by first approximating a time series using a polygonal chain representation and then aggregating these polygonal segments into symbolic groups.
+```bash
+conda install -c conda-forge fabba
+```
 
-The ``fABBA`` library supports multiple ABBA variants, including the original ABBA method and the optimized fABBA approach. Unlike ABBA, fABBA accelerates the aggregation process by sorting polygonal pieces and leveraging early termination conditions, significantly improving computational efficiency. However, this speed-up comes at the cost of slightly reduced approximation accuracy compared to ABBA. A key distinction between fABBA and the ABBA method proposed by Elsworth and Güttel [Data Mining and Knowledge Discovery, 34:1175-1200, 2020] is that fABBA eliminates the need for repeated within-cluster-sum-of-squares computations, thereby reducing its overall computational complexity. Additionally, fABBA is fully tolerance-driven, meaning that users do not need to specify the number of symbols in advance, allowing for adaptive and flexible time series symbolization.
+If pip cannot find a compatible wheel, building the native extensions requires
+a C compiler. For a Python-only build, set `FABBA_NO_EXTENSIONS=1` before
+installing from source. See the [installation guide](https://fabba.readthedocs.io/en/latest/installation.html)
+for platform requirements and instructions for checking the active backend.
 
-**The methods fABBA and ABBA are designed for univariate time series, and the `fABBA` package provides an API for implementing them. For multivariate time series or symbolizing multiple time series with a shared codebook (commonly used in classification or downstream tasks), please use JABBA and cite [3] accordingly.**
+To install from the repository, run
 
-## :rocket: Install
- fABBA supports Linux, Windows, and MacOS operating system. 
- 
-[![Anaconda-Server Badge](https://anaconda.org/conda-forge/fabba/badges/platforms.svg)](https://anaconda.org/conda-forge/fabba)
+```bash
+git clone https://github.com/nla-group/fABBA.git
+cd fABBA
+python -m pip install .
+```
 
-This checkout requires Python >= 3.9. Runtime and build dependencies are declared
-in `pyproject.toml`. When pip builds from source, Cython and a C compiler are
-required. For a compiler-free source build, set `FABBA_NO_EXTENSIONS=1` before
-installation; see the [testing guide](doc/source/testing.rst).
+## Encode and reconstruct a signal
 
-To install the current release via PIP use:
-
-```pip install fabba```
-
-
-Download this repository:
-
-```git clone https://github.com/nla-group/fABBA.git```
-
-It also supports conda-forge install: [![Anaconda-Server Badge](https://anaconda.org/conda-forge/fabba/badges/version.svg)](https://anaconda.org/conda-forge/fabba)
-
-To install this package via conda-forge, run the following:
-```conda install -c conda-forge fabba```
-
-### :checkered_flag: Examples 
-
-#### :star: *Compress and reconstruct a time series*
-
-The following example approximately transforms a time series into a symbolic string representation (`transform`) and then converts the string back into a numerical format (`inverse_transform`). fABBA essentially requires two parameters `tol` and `alpha`. The tolerance `tol` determines how closely the polygonal chain approximation follows the original time series. The parameter `alpha` controls how similar time series pieces need to be in order to be represented by the same symbol. A smaller `tol` means that more polygonal pieces are used and the polygonal chain approximation is more accurate; but on the other hand, it will increase the length of the string representation. A smaller `alpha` typically results in a larger number of symbols. 
-
-The choice of parameters depends on the application, but in practice, one often just wants the polygonal chain to mimic the key features in time series and not to approximate any noise. In this example the time series is a sine wave and the chosen parameters result in the symbolic representation `BbAaAaAaAaAaAaAaC`. Note how the periodicity in the time series is nicely reflected in repetitions in its string representation.
+This example uses a sine wave with a nonzero starting value. Recurring groups
+of symbols reflect the repeated shape of the wave.
 
 ```python
 import numpy as np
-import matplotlib.pyplot as plt
 from fABBA import fABBA
 
-ts = [np.sin(0.05*i) for i in range(1000)]  # original time series
-fabba = fABBA(tol=0.1, alpha=0.1, sorting='2-norm', scl=1, verbose=0)
+x = 5 + np.sin(0.05 * np.arange(1000))
+model = fABBA(tol=0.1, alpha=0.1, sorting="2-norm", verbose=0)
+symbols = model.fit_transform(x)
+decoded = np.asarray(model.inverse_transform(symbols, start=model.start_))
 
-string = fabba.fit_transform(ts)            # string representation of the time series
-print(string)                               # prints aBbCbCbCbCbCbCbCA
-
-inverse_ts = fabba.inverse_transform(string, ts[0]) # numerical time series reconstruction
+print(symbols)
+print("Samples per symbol:", len(x) / len(symbols))
+print("RMSE:", np.sqrt(np.mean((x - decoded) ** 2)))
 ```
 
-Plot the time series and its polygonal chain reconstruction:
-```python
-plt.plot(ts, label='time series')
-plt.plot(inverse_ts, label='reconstruction')
-plt.legend()
-plt.grid(True, axis='y')
-plt.show()
-```
+![A sine wave and its symbolic reconstruction](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/demo.png)
 
+`tol` controls the error allowed when fitting individual segments. Lower
+values usually produce more segments and a longer string. `alpha` controls
+the grouping radius. Lower values usually give a larger alphabet. Both
+steps can introduce error, so measure the final reconstruction error on
+your data.
 
+Each row in `model.parameters.centers` gives the mean duration and increment
+for the corresponding entry in `model.parameters.alphabets`. To decode later,
+save `model.parameters.to_dict()`, the symbol string and `model.start_`.
+Fitting a second model can change the meaning of a symbol.
 
-![reconstruction](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/demo.png)
+## Work with the segments directly
 
-
-#### :star: *Load paramters*
-
-One can load the parameters via: ``fabba.parameters``, ``fabba.paramters.centers``.
-
-
-To play fABBA further with real datasets, we recommend users start with [UCI Repository](https://archive.ics.uci.edu/datasets?skip=0&take=10&sort=desc&orderBy=NumHits&search=&Types=Time-Series)
-and [UCR Archive](https://www.cs.ucr.edu/%7Eeamonn/time_series_data_2018/).
-
-#### :star: *Adaptive polygonal chain approximation*
-
-Instead of using `fit_transform` which combines the polygonal chain approximation of the time series and the symbolic conversion into one, both steps of fABBA can be performed independently. Here’s how to obtain the compression pieces and reconstruct time series by inversely transforming the pieces:
+The functional API exposes the two stages separately. Compare `polygon`
+with `decoded` to see how grouping the segments affects the reconstruction.
 
 ```python
 import numpy as np
-from fABBA import compress
-from fABBA import inverse_compress
-ts = [np.sin(0.05*i) for i in range(1000)]
-pieces = compress(ts, tol=0.1)               # pieces is a list of the polygonal chain pieces
-inverse_ts = inverse_compress(pieces, ts[0]) # reconstruct polygonal chain from pieces
+from fABBA import compress, digitize, inverse_compress, inverse_digitize, quantize
+
+x = np.sin(0.05 * np.arange(1000))
+pieces = compress(x, tol=0.1)
+polygon = inverse_compress(pieces, x[0])
+symbols, codebook = digitize(pieces, alpha=0.1, sorting="2-norm", scl=1)
+decoded = inverse_compress(quantize(inverse_digitize(symbols, codebook)), x[0])
 ```
 
-Similarly, the digitization can be implemented after compression step as below:
+## Choose the number of clusters
 
-```python
-from fABBA import digitize
-from fABBA import inverse_digitize, quantize
-string, parameters = digitize(pieces, alpha=0.1, sorting='2-norm', scl=1) # compression of the polygon
-print(''.join(string))                                 # prints aBbCbCbCbCbCbCbCA
-
-inverse_pieces = inverse_digitize(string, parameters)
-inverse_ts = inverse_compress(quantize(inverse_pieces), ts[0])   # numerical time series reconstruction
-```
-
-
-#### :star: *Alternative ABBA approach*
-
-We also provide other clustering based ABBA methods, it is easy to use with the support of scikit-learn tools. The user guidance is as follows
+Use `ABBA` to specify `k` directly. For a custom clustering estimator with
+a `fit_predict` method, pass it to `ABBAbase`.
 
 ```python
 import numpy as np
 from sklearn.cluster import KMeans
-from fABBA import ABBAbase
+from fABBA import ABBA, ABBAbase
 
-ts = [np.sin(0.05*i) for i in range(1000)]         # original time series
-#  specifies 5 symbols using kmeans clustering
-kmeans = KMeans(n_clusters=5, random_state=0, init='k-means++', n_init='auto', verbose=0)     
-abba = ABBAbase(tol=0.1, scl=1, clustering=kmeans)
-string = abba.fit_transform(ts)                    # string representation of the time series
-print(string)                                      # prints BbAaAaAaAaAaAaAaC
-inverse_ts = abba.inverse_transform(string)        # reconstruction
+x = np.sin(0.05 * np.arange(1000))
+abba = ABBA(tol=0.1, k=5, verbose=0)
+symbols = abba.fit_transform(x)
+decoded = abba.inverse_transform(symbols, start=x[0])
+
+clustering = KMeans(n_clusters=5, n_init=10, random_state=0)
+custom = ABBAbase(tol=0.1, clustering=clustering, verbose=0)
+custom_symbols = custom.fit_transform(x)
 ```
 
-```fABBA``` is an extensive package, which includes all ABBA variants, you can use the original ABBA method via 
+## Share a codebook with JABBA
+
+The bundled Beef dataset has one series per row. Fit on the training set
+and encode the test set with the same codebook. Pass the starting values
+returned by `transform` when decoding the test series.
 
 ```python
-from fABBA import ABBA
-abba = ABBA(tol=0.1, scl=1, k=5, verbose=0)
-string = abba.fit_transform(ts)
-print(string)
-inverse_ts = abba.inverse_transform(string, ts[0])
+from fABBA import JABBA, loadData
+
+train, test = loadData("Beef")
+joint = JABBA(tol=0.0005, init="agg", alpha=0.1, verbose=0)
+train_symbols = joint.fit_transform(train, n_jobs=1)
+test_symbols, starts = joint.transform(test, n_jobs=1)
+decoded_test = joint.inverse_transform(test_symbols, start_set=starts, n_jobs=1)
 ```
 
-#### :star: For multiple time series data transform
+For multichannel data such as `loadData("BasicMotions")`, each split
+contains multiple observations. Select one observation with `train[0]`
+to process its channels together. See the
+[JABBA guide](https://fabba.readthedocs.io/en/latest/multivariate.html)
+for input shapes and reconstruction lengths.
 
-Load ``JABBA`` package and data:
+## Quantized and fixed-point representations
 
-``` Python
-from fABBA import JABBA
-from fABBA import loadData
-train, test = loadData()
-```
-
-Built in ``JABBA`` provide parameter of ``init`` for the specification of ABBA methods, if set ``agg``, then it will automatically turn to fABBA method, and if set it to ``k-means``, it will turn to ABBA method automatically. Use ``JABBA`` object to fit and symbolize the train set via API ``fit_transform``, and reconstruct the time series from the symbolic representation simply by
-``` Python
-jabba = JABBA(tol=0.0005, init='agg', verbose=1)
-symbols = jabba.fit_transform(train) 
-reconst = jabba.inverse_transform(symbols)
-```
-
-Note:  function ``loadData()`` is a lightweight API for time series dataset loading, which only supports part of data in UEA or UCR Archive, please refer to the document for full use detail. JABBA is used to process multiple time series as well as multivariate time series, so the input should be ensured to be 2-dimensional, for example, when loading the UCI dataset, e.g., ``Beef``, use  ``symbols = jabba.fit_transform(train) ``, when loading UEA dataset, e.g., ``BasicMotions``, use  ``symbols = jabba.fit_transform(train[0]) ``. For details, we refer to ([https://www.cs.ucr.edu/~eamonn/time_series_data_2018/](https://www.timeseriesclassification.com/)). 
-
-
-
-For the out-of-sample data, use the function ``transform`` to symbolize the test time series, and reconstruct the symbolization via function  ``inverse_transform``, the code illustration is as follows: 
-``` Python
-test_symbols, start_set = jabba.transform(test) # if UEA time series is used, simply use instead qabba.transform(test[0])
-test_reconst = jabba.inverse_transform(test_symbols, start_set)
-```
-
-#### :star: For symbolic approximation with quantized ABBA
-
-Load ``QABBA`` package and data:
-
-``` Python
-from fABBA import QABBA
-from fABBA import loadData
-train, test = loadData()
-```
-
-Built in ``QABBA`` provide parameter of ``init`` for the specification of ABBA methods, if set ``agg``, then it will automatically turn to fABBA method, and if set it to ``k-means``, it will turn to ABBA method automatically. Use ``QABBA`` object to fit and symbolize the train set via API ``fit_transform``, and reconstruct the time series from the symbolic representation simply by
-``` Python
-qabba = QABBA(tol=0.0005, init='agg', verbose=1, bits_for_len=8, bits_for_inc=12) 
-symbols = qabba.fit_transform(train) 
-reconst = qabba.inverse_transform(symbols)
-```
-
-
-For the out-of-sample data, use the function ``transform`` to symbolize the test time series, and reconstruct the symbolization via function  ``inverse_transform``, the code illustration is as follows: 
-``` Python
-test_symbols, start_set = qabba.transform(test) # if UEA time series is used, simply use instead jabba.transform(test[0])
-test_reconst = qabba.inverse_transform(test_symbols, start_set)
-```
-
-
-#### :star: For symbolic approximation with fixed point ABBA
-
-Load ``XABBA`` package and data:
-
-``` Python
-from fABBA import XABBA
-from fABBA import loadData
-train, test = loadData()
-```
-
-``XABBA`` follows the same routine as above. 
-
-``` Python
-abba = XABBA(tol=0.0005, init='agg', verbose=1, bits_for_len=8, bits_for_inc=12) 
-symbols = abba.fit_transform(train) 
-reconst = abba.inverse_transform(symbols)
-```
-
-
-#### :star: *Image compression*
-
-The following example shows how to apply fABBA to image data.
+`QABBA` and `XABBA` let you specify the precision of segment durations and
+increments. This example uses 8 bits for durations and 16 bits for increments.
 
 ```python
+from fABBA import QABBA, XABBA, loadData
+
+train, test = loadData("Beef")
+for method in (QABBA, XABBA):
+    model = method(tol=0.0005, init="agg", alpha=0.1, verbose=0,
+                   bits_for_len=8, bits_for_inc=16)
+    train_symbols = model.fit_transform(train, n_jobs=1)
+    test_symbols, starts = model.transform(test, n_jobs=1)
+    decoded_test = model.inverse_transform(test_symbols, start_set=starts, n_jobs=1)
+```
+
+## Approximate an image
+
+Run this example from the repository root to use the images in `samples/img`.
+The image helpers flatten the pixels into a signal and store the shape and
+normalization on the fitted model. Decoding returns an 8-bit image.
+
+```python
+import numpy as np
 import matplotlib.pyplot as plt
+from PIL import Image
+from fABBA import fABBA, image_compress, image_decompress
 from fABBA.load_datasets import load_images
-from fABBA import image_compress
-from fABBA import image_decompress
-from fABBA import fABBA
-from cv2 import resize
-img_samples = load_images() # load test images
-img = resize(img_samples[0], (100, 100)) # select the first image for test
 
-fabba = fABBA(tol=0.1, alpha=0.01, sorting='2-norm', scl=1, verbose=1)
-string = image_compress(fabba, img)
-inverse_img = image_decompress(fabba, string)
-```
+image = np.asarray(Image.fromarray(load_images()[0]).resize((100, 100)))
+model = fABBA(tol=0.1, alpha=0.01, sorting="2-norm", verbose=0)
+symbols = image_compress(model, image)
+decoded = image_decompress(model, symbols)
 
-Plot the original image:
-```python
-plt.imshow(img)
+fig, axes = plt.subplots(1, 2)
+axes[0].imshow(image)
+axes[1].imshow(decoded)
 plt.show()
 ```
 
-![original image](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/img.png)
+![Original image](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/img.png)
+![Reconstructed image](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/inverse_img.png)
 
-Plot the reconstructed image:
-```python
-plt.imshow(inverse_img)
-plt.show()
+## Examples and research datasets
+
+Run the following examples from the repository root. Each generates its
+own input data and prints numerical results.
+
+```bash
+python example/toy_models.py
+python example/export_codebook.py
+python example/tolerance_sweep.py
+python example/shared_codebook.py
 ```
 
-![reconstruction](https://raw.githubusercontent.com/nla-group/fABBA/master/figs/inverse_img.png)
+Additional time series are available from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/datasets)
+and the [UCR and UEA archives](https://www.timeseriesclassification.com/).
 
-## :art: Experiments
+The [experiments](https://github.com/nla-group/fABBA/tree/master/exp) for
+*An efficient aggregation method for the symbolic representation of temporal data*
+use a separate historical environment with `numpy>=1.19,<1.20`. Some scripts
+also require the [UCR Archive 2018](https://www.cs.ucr.edu/~eamonn/time_series_data_2018/),
+Matplotlib, scikit-learn, pandas, tqdm and tslearn. Build the experimental
+Cython modules in that environment.
 
-The folder ["exp"](https://github.com/nla-group/fABBA/tree/master/exp) contains all code required to reproduce the experiments in the manuscript "An efficient aggregation method for the symbolic representation of temporal data".
-
-Some of the experiments also require the UCR Archive 2018 datasets which can be downloaded from [UCR Time Series Classification Archive](https://www.cs.ucr.edu/~eamonn/time_series_data_2018/).
-
-There are a number of dependencies listed below. Most of these modules, except perhaps the final ones, are part of any standard Python installation. We list them for completeness:
-
-`os,  csv, time, pickle, numpy, warnings, matplotlib, math, collections, copy, sklearn, pandas, tqdm, tslearn`
-
-These archived experiments used NumPy >= 1.19 and < 1.20. Reproduce them in a separate historical environment; do not apply that constraint to the current package. The tested examples above use the current dependency requirements.
-
-It is necessary to compile the Cython files in the experiments folder (though this is already compiled in the main module, the experiments code is separated). To compile the Cython extension in ["src"](https://github.com/nla-group/fABBA/tree/master/exp/src) use:
-```
-cd exp/src
-python3 setup.py build_ext --inplace
-```
-or 
-```
+```bash
 cd exp/src
 python setup.py build_ext --inplace
 ```
 
-## :love_letter: Others
+For the C++ implementation, see [cabba](https://github.com/nla-group/cabba).
 
-We also provide C++ implementation for fABBA in the repository [``cabba``](https://github.com/nla-group/cabba), it would be nice to give a shot!
- 
- 
-Follow the build instructions in the [cabba repository](https://github.com/nla-group/cabba) for the C++ implementation.
+## References
 
-## :paperclip: Citation
-If you use this repository, please kindly cite the corresponding method(s).  
-Thank you for supporting open research!
+Cite the software and the method used in your work. See also
+[CITATION.bib](https://github.com/nla-group/fABBA/blob/master/CITATION.bib).
 
----
+1. **fABBA software** — Chen, X. & Güttel, S. (2024).
+   [fABBA: A Python library for the fast symbolic approximation of time series](https://doi.org/10.21105/joss.06294).
+   *Journal of Open Source Software*, 9(95), 6294.
+2. **fABBA method** — Chen, X. & Güttel, S. (2023).
+   [An efficient aggregation method for the symbolic representation of temporal data](https://doi.org/10.1145/3532622).
+   *ACM Transactions on Knowledge Discovery from Data*, 17(1), 22.
+3. **JABBA** — Chen, X. (2024).
+   [Parallel Two-Stage Approach for Joint Symbolic Approximation of Time Series](https://arxiv.org/abs/2401.00109).
+4. **QABBA** — Carson, E., Chen, X., & Kang, C. (2025).
+   [Quantized symbolic time series approximation](https://arxiv.org/abs/2411.15209).
+5. **XABBA / LLM-ABBA** — Carson, E., Chen, X., & Kang, C. (2024).
+   [LLM-ABBA: Understanding time series via symbolic approximation](https://arxiv.org/abs/2411.18506).
 
-### 🔹 fABBA software (implementation / benchmarking)
-**Please cite:**
+## License
 
-> **[1]** Chen, X. & Güttel, S. (2024). *fABBA: A Python library for the fast symbolic approximation of time series*.  
-> *Journal of Open Source Software*, 9(95), 6294.  
-> https://doi.org/10.21105/joss.06294
-
----
-
-### 🔹 fABBA  method (original scientific work)
-**Please cite:**
-
-> **[2]** Chen, X. & Güttel, S. (2023). *An efficient aggregation method for the symbolic representation of temporal data*.  
-> *ACM Transactions on Knowledge Discovery from Data (TKDD)*, 17(1), 22.  
-> https://doi.org/10.1145/3532622
-
----
-
-### 🔹 JABBA (multivariate / multi-series symbolic approximation with shared codebook)
-**Please cite:**
-
-> **[3]** Chen, X. (2024). *Parallel Two-Stage Approach for Joint Symbolic Approximation of Time Series*.  
-> arXiv:2401.00109.
-
----
-
-### 🔹 QABBA (quantized symbolic time series approximation)
-**Please cite:**
-
-> **[4]** Carson, E., Chen, X., & Kang, C. (2025). *Quantized symbolic time series approximation*.  
-> arXiv:2411.15209.
-
----
-
-### 🔹 XABBA / LLM-ABBA (LLM-assisted symbolic time series representation)
-**Please cite:**
-
-> **[5]** Carson, E., Chen, X., & Kang, C. (2024). *LLM-ABBA: Understanding time series via symbolic approximation*.  
-> arXiv:2411.18506.
-
----
-
-## 📝 License
-This project is licensed under the terms of the [![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+fABBA is distributed under the [BSD 3-Clause License](https://github.com/nla-group/fABBA/blob/master/LICENSE).

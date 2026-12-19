@@ -1,70 +1,76 @@
-Build and validate a PyPI release
-=================================
+Build and publish a PyPI release
+================================
 
-The ``Release wheels`` GitHub Actions workflow builds artifacts; it does **not**
-automatically publish to PyPI. Local changes remain unverified on platforms
-whose native jobs have not run. Do not publish a candidate until all required
-jobs pass.
+The `Release wheels workflow <https://github.com/nla-group/fABBA/actions/workflows/wheels.yml>`_
+produces one source distribution and 33 native wheels. Publication is a
+separate step performed by a PyPI project maintainer.
 
-Release sequence
-----------------
-
-1. Choose a new version in ``fABBA/__init__.py``. PyPI release files cannot be
-   overwritten; do not reuse an already published filename. Keep release notes
-   and compatibility declarations consistent with that version.
-2. Commit the intended source, then run ``Release wheels`` manually or push its
-   ``v*`` version tag when ready. Pull requests touching relevant sources also
-   run the wheel workflow. No remote dispatch occurs merely by editing locally.
-3. The workflow builds and checks one source distribution. Every native job
-   consumes that exact archive, so missing Cython sources or test files are
-   detected before publication.
-4. cibuildwheel builds 33 standard CPython wheels across the six native runner
-   targets. Linux wheels use manylinux containers and auditwheel repair;
-   macOS uses delocate. Binary dependencies must be available as wheels during
-   testing. There are no test skips for declared native targets.
-5. Each wheel must import and execute all extensions, select native backends,
-   pass the numerical suite and run the example programs. Separate NumPy 1.x
-   jobs install the actual candidate wheels under pinned older dependencies.
-6. The final job rejects missing platforms, mixed versions, duplicate targets,
-   nonportable Linux tags, and wheels lacking their 12 extensions. It also runs
-   ``twine check --strict``. Only then is ``pypi-release-candidate`` uploaded
-   as a GitHub Actions artifact.
-7. Download that **complete candidate**, extract it into a clean local
-   directory and publish the sdist plus all wheels together using the normal
-   authenticated PyPI process. Never publish just the one wheel built on your
-   development machine.
-
-Review before uploading
------------------------
-
-From the matching source checkout, with the downloaded candidate in
-``release-candidate/``::
-
-   python -m pip install --upgrade twine packaging
-   python tools/check_release.py release-candidate
-   python -m twine check --strict release-candidate/*
-   # Run only when you intentionally want to publish this reviewed release:
-   python -m twine upload release-candidate/*
-
-Store authentication in your normal credential manager or use a separately
-configured PyPI Trusted Publisher. Credentials are not stored in this repository.
-The local maintenance task neither publishes nor configures a publisher.
-
-After publication
+Prepare a release
 -----------------
 
-Test installation of the exact version in fresh environments on the supported
-platforms. Use binary-only installation to ensure PyPI serves the expected
-wheels, then execute the backend check in :doc:`installation`. Keep the build
-logs and candidate artifacts associated with the release. A passing metadata
-check alone is not proof that the numerical extensions load.
+1. Set the version in ``fABBA/__init__.py`` and update ``CHANGELOG.md``.
+   Check the `PyPI release history <https://pypi.org/project/fABBA/#history>`_
+   before choosing the version. PyPI cannot reuse a distribution filename.
+2. Push the reviewed commit to GitHub. In **Actions**, select **Release
+   wheels**, choose **Run workflow**, then select the release branch.
+   Pushing a tag matching ``v*`` also starts the workflow.
+3. Check the commit ID on the workflow run and wait for the source, wheel,
+   NumPy compatibility and candidate jobs to pass.
 
-Limits and extending support
-----------------------------
+Build and test coverage
+-----------------------
 
-See :doc:`installation` for the OS/architecture/Python matrix and dependency
-limits. Adding a target requires a native build/test job, available binary
-dependencies, and an update to both the cibuildwheel selectors and
-``tools/check_release.py``. Do not suppress a failing job or allow an empty
-matrix just to produce a green release. New Python ABIs, free-threaded Python,
-Alpine/musl and 32-bit targets require separate validation before being claimed.
+Each platform builds from the same source archive. The six build targets
+cover the operating systems, processor architectures and Python versions
+listed in :doc:`installation`. Linux wheels use manylinux 2.28.
+
+Each wheel runs the native module checks, numerical tests and examples
+described in :doc:`testing`. Separate jobs install the wheels with NumPy 1.24
+on Python 3.9 and NumPy 1.26 on Python 3.12 on Linux x86_64, Windows x64 and
+macOS arm64.
+
+The candidate job checks project names, versions, wheel tags, platform
+coverage and extension counts. It also runs Twine's metadata checks.
+Download the **pypi-release-candidate** artifact from the successful run
+and extract it into a new, empty ``release-candidate`` directory.
+
+Validate the downloaded files
+-----------------------------
+
+From the repository root at the same commit, run the following commands
+in a virtual environment.
+
+.. code-block:: console
+
+   $ python -m pip install --upgrade twine packaging
+   $ python tools/check_release.py release-candidate
+   $ python -m twine check --strict "release-candidate/*"
+
+Confirm that the reported version matches the intended release and that
+the directory contains exactly one ``.tar.gz`` file and 33 ``.whl`` files.
+If a check fails, correct the source or build configuration and generate
+a new candidate.
+
+Publish and verify
+------------------
+
+Create a `PyPI API token <https://pypi.org/manage/account/token/>`_ scoped
+to the fABBA project. After reviewing the candidate, upload the complete
+set of checked files. Enter the token at the password prompt.
+
+.. code-block:: console
+
+   $ python -m twine upload --username __token__ "release-candidate/*"
+
+Keep the token out of source files, command history and build logs.
+Check the published file list on PyPI. In a fresh environment, replace
+``VERSION`` with the published version and install from a wheel.
+
+.. code-block:: console
+
+   $ python -m pip install --only-binary=:all: "fABBA==VERSION"
+
+Run the backend check in :doc:`installation` on each supported platform.
+For additional release targets, update the workflow matrix, the cibuildwheel
+selectors in ``pyproject.toml`` and the coverage checks in
+``tools/check_release.py`` together.

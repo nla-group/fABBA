@@ -1,8 +1,0 @@
-language: python
-python:
-  - "3.9"
-  - "3.12"
-install:
-  - python -m pip install .
-script:
-  - python runtest.py

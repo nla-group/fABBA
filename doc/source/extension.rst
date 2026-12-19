@@ -17,12 +17,11 @@ of length/increment centers and a symbol alphabet.
    >>> np.allclose(model.inverse_transform(symbols, start=x[0]), x)
    True
 
-The ``jabba`` package contains JABBA, QABBA and XABBA variants. QABBA adds
-quantization choices; XABBA uses a different approximation strategy. Their
-interfaces and accuracy properties should not be inferred from the fABBA
-convergence tests. Optional accelerated clustering dependencies are only relevant
-to the variants that use them. Start with the tested univariate or shared-codebook
-examples before adopting a research extension.
+Use :doc:`JABBA <multivariate>` to share a codebook across series. QABBA and
+XABBA also expose ``bits_for_len`` and ``bits_for_inc`` to control the
+precision of segment durations and increments. Widths of 8, 16, 32 and 64 bits
+map directly to NumPy integer types. Other widths use 64-bit integers for
+simulation.
 
 Image helpers
 -------------
