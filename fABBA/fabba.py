@@ -10,6 +10,7 @@ import warnings
 import logging
 import collections
 import os
+from ._symbols import group_centers as _group_centers
 from ._validation import nonnegative, max_length, series_array, piece_array
 import numpy as np
 import pandas as pd
@@ -348,11 +349,6 @@ def symbolsAssign(clusters, alphabet_set=0):
                     'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V',
                     'W', 'X', 'Y', 'Z']
         
-    cluster_sort = [0] * N 
-    counter = collections.Counter(clusters)
-    for ind, el in enumerate(counter.most_common()):
-        cluster_sort[ind] = el[0]
-
     if N > len(alphabets):
         alphabets = [chr(i+33) for i in range(0, N)]
     else:
@@ -545,13 +541,7 @@ class ABBAbase:
         
         # replace aggregation with other clustering
         labels = self.reassign_labels(self.clustering.fit_predict(npieces)) # some labels might be negative
-        centers = np.zeros((0,2))
-        for c in range(len(np.unique(labels))):
-            indc = np.argwhere(labels==c)
-            center = np.mean(pieces[indc,:], axis=0)
-            centers = np.r_[ centers, center ]
-            
-        # self.centers = centers
+        centers = _group_centers(pieces, labels, len(np.unique(labels)))
         string, alphabets = symbolsAssign(labels, alphabet_set)
         parameters = Model(centers, centers, alphabets)
         return string, parameters
@@ -631,13 +621,7 @@ class ABBA(ABBAbase):
         # replace aggregation with other clustering
         
         labels = self.reassign_labels(self.clustering.fit_predict(npieces)) # some labels might be negative
-        centers = np.zeros((0,2))
-        for c in range(len(np.unique(labels))):
-            indc = np.argwhere(labels==c)
-            center = np.mean(pieces[indc,:], axis=0)
-            centers = np.r_[ centers, center ]
-            
-        # self.centers = centers
+        centers = _group_centers(pieces, labels, len(np.unique(labels)))
         string, alphbets = symbolsAssign(labels, alphabet_set)
         parameters = Model(centers, centers, alphbets)
         return string, parameters
@@ -856,7 +840,7 @@ class fABBA(Aggregation2D, ABBAbase):
         self.pieces_ = np.asarray(pieces, dtype=float)
 
         self.string_, self.parameters = self.digitize(
-            pieces=np.array(pieces)[:,0:2], alphabet_set=alphabet_set
+            pieces=self.pieces_[:, :2].copy(), alphabet_set=alphabet_set
         )
         
         if self.verbose:
@@ -944,6 +928,8 @@ class fABBA(Aggregation2D, ABBAbase):
         boundaries = np.linspace(0, len(series) - 1, partition + 1, dtype=int)
         chunks = [series[a:b + 1] for a, b in zip(boundaries[:-1], boundaries[1:])]
         self.start_set = [float(chunk[0]) for chunk in chunks]
+        if workers == 1 or partition == 1:
+            return [_compress(chunk, self.tol, self.max_len) for chunk in chunks]
         with Pool(min(workers, partition)) as pool:
             return pool.starmap(_compress, [(chunk, self.tol, self.max_len) for chunk in chunks])
 
@@ -956,11 +942,11 @@ class fABBA(Aggregation2D, ABBAbase):
         estimator or install the returned codebook as self.parameters.
         """
 
-        from .digitization import digitize
+        from .digitization import _digitize
         pieces = piece_array(pieces)
         self._std = np.std(pieces, axis=0)
-        return digitize(pieces, alpha=self.alpha, sorting=self.sorting,
-                        scl=self.scl, alphabet_set=alphabet_set)
+        return _digitize(pieces, self.alpha, self.sorting, self.scl, alphabet_set,
+                         scale=self._std.copy())
 
     def dump(self, file=None):
         """Save the learned codebook as pickle; prefer JSON via parameters.to_dict()."""

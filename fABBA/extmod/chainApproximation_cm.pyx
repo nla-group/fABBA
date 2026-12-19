@@ -36,7 +36,7 @@ def compress(double[:] ts, double tol=0.5, int max_len=-1):
     cdef int end = 1
     cdef int i, len_t = len(ts)
     cdef list pieces = list() # np.empty([0, 3])
-    cdef double[:] x = np.arange(0, len_t, dtype=float)
+    cdef double slope
     cdef double epsilon =  np.finfo(float).eps
     
     cdef double t_st, t_ed
@@ -46,10 +46,10 @@ def compress(double[:] ts, double tol=0.5, int max_len=-1):
         t_st = ts[start]
         t_ed = ts[end]
         inc = t_ed - t_st
+        slope = inc / (end - start)
         err = 0.0
-        
-        for i in range(end-start+1):
-            err = err + (t_st + (inc/(end-start))*x[0:end-start+1][i] - ts[start:end+1][i])**2
+        for i in range(end - start + 1):
+            err += (t_st + slope * i - ts[start + i]) ** 2
         
         if (err <= tol*(end-start-1) + epsilon) and (end-start-1 < max_len):
             (lastinc, lasterr) = (inc, err) 

@@ -1,5 +1,6 @@
 cimport cython
 import numpy as np
+from .._symbols import lookup_centers as _lookup_centers
 cimport numpy as np
 np.import_array()
 
@@ -102,7 +103,7 @@ cpdef inv_digitize(list strings, np.ndarray[np.float64_t, ndim=2] centers, list 
     """
     
     cdef np.ndarray[np.float64_t, ndim=2] pieces
-    pieces = np.vstack([centers[alphabets.index(p)][:2] for p in strings])
+    pieces = _lookup_centers(strings, centers, alphabets)
 
     return memoryview(pieces)
 
@@ -171,7 +172,7 @@ cpdef inv_compress(double[:, :] pieces, double start):
     for j in range(0, len(pieces)):
         x = np.arange(0,pieces[j,0]+1)/(pieces[j,0])*pieces[j,1]
         y = time_series[-1] + x
-        time_series = time_series + y[1:].tolist()
+        time_series.extend(y[1:].tolist())
 
     return time_series
 
@@ -207,12 +208,12 @@ cpdef inv_compress_fp(double[:, :] pieces, double start):
     
     x = np.arange(0,pieces[0,0]+1)/(pieces[0,0])*(pieces[0,1] - start)
     y = start + x
-    time_series = time_series + y[1:].tolist()
+    time_series.extend(y[1:].tolist())
     
     # stitch linear piece onto last
     for j in range(1, len(pieces)):
         x = np.arange(0,pieces[j,0]+1)/(pieces[j,0])*(pieces[j,1] - pieces[j-1, 1])
         y = pieces[j-1, 1] + x
-        time_series = time_series + y[1:].tolist()
+        time_series.extend(y[1:].tolist())
 
     return time_series

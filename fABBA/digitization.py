@@ -8,6 +8,7 @@
 
 import numpy as np
 from .fabba import Model, symbolsAssign, aggregate_fc, aggregate_fabba
+from ._symbols import group_centers as _group_centers
 from ._validation import nonnegative, piece_array
 from .inverse_t import quantize
 
@@ -34,12 +35,17 @@ def digitize(pieces, alpha=0.5, sorting='norm', scl=1, alphabet_set=0):
         string sequence
     """
     
-    pieces = piece_array(pieces)
+    return _digitize(piece_array(pieces), alpha, sorting, scl, alphabet_set)
+
+
+def _digitize(pieces, alpha, sorting, scl, alphabet_set, scale=None):
+    """Digitize validated rows, optionally reusing the estimator's scale."""
     alpha = nonnegative(alpha, "alpha")
     scl = nonnegative(scl, "scl")
     if sorting not in {"lexi", "2-norm", "1-norm", "norm", "pca"}:
         raise ValueError("sorting must be lexi, 2-norm, 1-norm, norm or pca")
-    scale = np.std(pieces, axis=0)
+    if scale is None:
+        scale = np.std(pieces, axis=0)
     scale[scale == 0] = 1.0
     npieces = pieces * np.array([scl, 1]) / scale
     # PCA is undefined for a single or entirely constant observation set.
@@ -55,12 +61,7 @@ def digitize(pieces, alpha=0.5, sorting='norm', scl=1, alphabet_set=0):
     else:
         labels, splist = aggregate_fc(npieces, sorting, alpha)
 
-    centers = np.zeros((0,2))
-
-    for c in range(len(splist)):
-        indc = np.argwhere(labels==c)
-        center = np.mean(pieces[indc,:], axis=0)
-        centers = np.r_[ centers, center ]
+    centers = _group_centers(pieces, labels, len(splist))
 
     string, alphabets = symbolsAssign(labels, alphabet_set)
     parameters = Model(centers, np.array(splist), alphabets)

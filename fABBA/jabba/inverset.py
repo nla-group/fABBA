@@ -1,4 +1,5 @@
 import numpy as np
+from .._symbols import lookup_centers as _lookup_centers
 
 
 def inv_transform(strings, centers, alphabets, start=0):
@@ -92,7 +93,7 @@ def inv_digitize(strings, centers, alphabets):
     pieces - np.array
         Time series in compressed format. See compression.
     """
-    return np.vstack([centers[alphabets.index(p)][:2] for p in strings])
+    return _lookup_centers(strings, centers, alphabets)
 
 
 
@@ -154,7 +155,7 @@ def inv_compress(pieces, start):
     for j in range(0, len(pieces)):
         x = np.arange(0,pieces[j,0]+1)/(pieces[j,0])*pieces[j,1]
         y = time_series[-1] + x
-        time_series = time_series + y[1:].tolist()
+        time_series.extend(y[1:].tolist())
 
     return time_series
 

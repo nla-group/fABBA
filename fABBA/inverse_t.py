@@ -2,6 +2,11 @@
 import numpy as np
 from ._validation import piece_array
 
+try:
+    from .extmod.inverse_tc import _reconstruct
+except ImportError:
+    _reconstruct = None
+
 
 def inv_transform(strings, centers, alphabets, start=0):
     """Decode symbols, realign lengths to the integer grid, and reconstruct."""
@@ -19,7 +24,7 @@ def inv_digitize(strings, centers, alphabets):
         indices = [lookup[symbol] for symbol in strings]
     except (KeyError, TypeError) as exc:
         raise ValueError(f"unknown or invalid symbol: {exc}") from exc
-    return centers[indices].copy()
+    return centers[indices]  # Advanced indexing already returns a copy.
 
 
 def quantize(pieces):
@@ -49,6 +54,10 @@ def inv_compress(pieces, start):
     pieces = piece_array(pieces)
     if np.any(pieces[:, 0] != np.rint(pieces[:, 0])):
         raise ValueError("segment lengths must be integers; call quantize first")
+    if _reconstruct is not None:
+        result = _reconstruct(pieces, float(start))
+        if result is not None:
+            return result
     chunks = [np.array([float(start)])]
     endpoint = float(start)
     for length, increment in pieces:

@@ -88,6 +88,6 @@ def inverse_compress(pieces, start):
     for j in range(0, len(pieces)):
         x = np.arange(0,pieces[j,0]+1)/(pieces[j,0])*pieces[j,1]
         y = time_series[-1] + x
-        time_series = time_series + y[1:].tolist()
+        time_series.extend(y[1:].tolist())
 
     return time_series

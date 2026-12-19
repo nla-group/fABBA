@@ -15,6 +15,7 @@ from typing import List, Tuple, Any
 import collections
 from sklearn.cluster import KMeans
 from .fkmns import sampledKMeansInter
+from .._symbols import nearest_symbols as _nearest_symbols
 
 from joblib import parallel_backend
 import warnings
@@ -386,11 +387,6 @@ def symbolsAssign(clusters, alphabet_set=0):
         
     clusters = pd.Series(clusters)
     N = len(clusters.unique())
-
-    cluster_sort = [0] * N 
-    counter = collections.Counter(clusters)
-    for ind, el in enumerate(counter.most_common()):
-        cluster_sort[ind] = el[0]
 
     if N >= len(alphabets):
         alphabets = [chr(i+33) for i in range(0, N)]
@@ -849,18 +845,13 @@ class QABBA(object):
             elif isinstance(series, list):
                 pass
             
-        pieces = list()
-        self.start_set = list()
-        
-        p = Pool(n_jobs)
-
         self.start_set = [ts[0] for ts in series]
-        pieces = [p.apply_async(compress, args=(fillna(np.asarray(ts).astype(np.double), self.fillna), self.tol, self.max_len)) for ts in series]
-
-        p.close()
-        p.join()
-        pieces = [p.get() for p in pieces]
-        return pieces
+        jobs = ((fillna(np.asarray(ts).astype(np.double), self.fillna), self.tol, self.max_len)
+                for ts in series)
+        if n_jobs == 1:
+            return [compress(*args) for args in jobs]
+        with Pool(n_jobs) as pool:
+            return pool.starmap(compress, jobs)
     
     
     
@@ -1087,14 +1078,10 @@ class QABBA(object):
         """
         
         pieces = compress(series, self.tol, self.max_len)
-        pieces = np.array(pieces)[:,:2] 
-        # pieces = pieces * np.array([self.scl, 1]) / self._std
-        symbols_series = list()
-        
-        for piece_i in pieces:
-            symbols_series.append(self.piece_to_symbol(piece_i))
-        
-        return symbols_series
+        pieces = np.asarray(pieces)[:, :2]
+        if type(self) is not QABBA or "piece_to_symbol" in self.__dict__:
+            return [self.piece_to_symbol(piece) for piece in pieces]
+        return _nearest_symbols(pieces, self._dequantized_centers(), self.parameters.alphabets)
 
         
         
@@ -1204,6 +1191,13 @@ class QABBA(object):
 
     
     
+    def _dequantized_centers(self):
+        """Build a local floating-point codebook from the current quantizers."""
+        centers = self.parameters.centers.copy()
+        centers[:, 0] = self.quantizer_len.dequant(centers[:, 0])
+        centers[:, 1] = self.quantizer_inc.dequant(centers[:, 1])
+        return centers
+
     def piece_to_symbol(self, piece):
         """
         Transform a piece to symbol.
@@ -1214,12 +1208,7 @@ class QABBA(object):
             A piece from compression pieces.
 
         """
-        
-        
-        centers = self.parameters.centers.copy()
-        centers[:, 0] = self.quantizer_len.dequant(centers[:, 0])
-        centers[:, 1] = self.quantizer_inc.dequant(centers[:, 1])
-        
+        centers = self._dequantized_centers()
         splabels = np.argmin(np.linalg.norm(centers  - piece, ord=2, axis=1))
         return self.parameters.alphabets[splabels]
     

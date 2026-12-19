@@ -1,5 +1,9 @@
 cimport cython
+from cpython.pyport cimport PY_SSIZE_T_MAX
+from libc.float cimport DBL_MIN
+from libc.math cimport fabs, isfinite
 import numpy as np
+from .._symbols import lookup_centers as _lookup_centers
 cimport numpy as np
 np.import_array()
 
@@ -67,7 +71,7 @@ cpdef inv_digitize(str strings, np.ndarray[np.float64_t, ndim=2] centers, list a
     """
     
     cdef np.ndarray[np.float64_t, ndim=2] pieces
-    pieces = np.vstack([centers[alphabets.index(p)][:2] for p in strings])
+    pieces = _lookup_centers(strings, centers, alphabets)
 
     return pieces
 
@@ -135,8 +139,41 @@ cpdef inv_compress(np.ndarray[np.float64_t, ndim=2] pieces, double start):
     for j in range(0, len(pieces)):
         x = np.arange(0,pieces[j,0]+1)/(pieces[j,0])*pieces[j,1]
         y = time_series[-1] + x
-        time_series = time_series + y[1:].tolist()
+        time_series.extend(y[1:].tolist())
 
     return time_series
 
 
+def _reconstruct(const double[:, :] pieces, double start):
+    """Interpolate validated integer lengths, or defer exceptional arithmetic to NumPy."""
+    cdef Py_ssize_t i, j, length, total = 1, pos = 1
+    cdef Py_ssize_t limit = PY_SSIZE_T_MAX // sizeof(double)
+    cdef double increment, endpoint = start, slope
+    # NumPy rounds the product before adding the starting level, even on FMA CPUs.
+    cdef volatile double offset
+    cdef np.ndarray[np.float64_t, ndim=1] result
+
+    for i in range(pieces.shape[0]):
+        if not (1 <= pieces[i, 0] < limit - total):
+            return None
+        length = <Py_ssize_t>pieces[i, 0]
+        total += length
+        increment = pieces[i, 1]
+        if increment != 0 and fabs(increment) < DBL_MIN * length:
+            return None
+
+    result = np.empty(total, dtype=np.float64)
+    result[0] = start
+    for i in range(pieces.shape[0]):
+        length = <Py_ssize_t>pieces[i, 0]
+        increment = pieces[i, 1]
+        slope = increment / length
+        for j in range(1, length + 1):
+            offset = j * slope
+            result[pos] = endpoint + offset
+            pos += 1
+        # The rounded last interpolation can differ from the next segment origin.
+        endpoint += increment
+        if not isfinite(endpoint) or not isfinite(result[pos - 1]):
+            return None
+    return result.tolist()
